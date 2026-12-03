@@ -6,22 +6,20 @@ A single-user, no-login web app a teacher runs on their own machine to track pro
 ## Folder structure
 ```
 /
-  server.js                 # node:http + node:fs only: serves /api and static files from webs/
+  server.js                 # node:http + node:fs + node:path only; exports createServer(dataFile); serves /api and static files from webs/
   package.json              # "type":"module", scripts: start = "node server.js", test = "node --test"
   data/
     lliuraments.json        # the single data file (created/seeded on first run)
-  logic/                    # pure domain logic, framework-free, shared by server + browser + tests
-    data.js                 # load/save + in-memory CRUD mutations (add/update/delete/mark/unmark)
-    rules.js               # status derivation, per-student counts, per-practice % and days-remaining
   webs/
     index.html              # the single page
     styles.css              # clean, mobile-first, accessible styling
-    app.js                  # thin browser glue: fetch /api, render DOM, wire events (no domain rules)
-  test/
-    rules.test.js           # node:test + node:assert, import ../logic/*.js
-    data.test.js
+    main.js                 # thin browser glue: fetch /api, render DOM, wire events (no domain rules)
+    lliuraments.js          # pure domain logic (ES module): status derivation, CRUD helpers, aggregation (used by server, page, and tests)
+  tests/
+    lliuraments.test.mjs    # node:test + node:assert, import ../webs/lliuraments.js
+    api.test.mjs            # starts createServer on port 0 with a temp data copy, fetches /api, closes server after
 ```
-Key rule: **all domain logic lives in `logic/`** as pure functions (no DOM, no `http`). `server.js` and `webs/app.js` both import it, so the same rules are unit-testable with `node --test` and nothing else. File/folder/function names and JSON keys are in English.
+Key rule: **all domain logic lives in `webs/lliuraments.js`** as pure functions (no DOM, no `http`). `server.js` and `webs/main.js` both import it, so the same rules are unit-testable with `node --test` and nothing else. File/folder/function names and JSON keys are in English.
 
 ## Data model (`data/lliuraments.json`)
 ```json
@@ -50,11 +48,9 @@ Key rule: **all domain logic lives in `logic/`** as pure functions (no DOM, no `
 Every mutation rewrites `data/lliuraments.json` and returns the updated data. Unknown ids / malformed bodies → `4xx` with a JSON error; the server never trusts client-supplied ids.
 
 ## Testing strategy
-**Automated (no install, `node --test`, run against `logic/`):**
-- Status derivation: pending vs delivered vs late, including the boundary `date === dueDate` (delivered) and `date === dueDate + 1` (late).
-- Per-student aggregation: correct delivered/late/pending counts across a row.
-- Per-practice aggregation: delivery % and *days remaining* (future, `0` = due today, negative = overdue).
-- CRUD mutations: integer id auto-increment; delete student/practice cascades and removes the matching deliveries; mark/unmark replaces or removes the right `(studentId, practiceId)` pair.
+**Automated (no install, `npm test` → `node --test`, run against `tests/`):**
+- `tests/lliuraments.test.mjs`: status derivation (pending vs delivered vs late, boundary `date === dueDate` → delivered, `date === dueDate + 1` → late); per-student aggregation (correct delivered/late/pending counts); per-practice aggregation (delivery % and days remaining); CRUD mutations (integer id auto-increment; delete student/practice cascades; mark/unmark replaces or removes the right pair).
+- `tests/api.test.mjs`: starts `createServer` on port 0 with a temporary copy of the data file, makes requests with `fetch`, and closes the server after each test. No test may modify `data/lliuraments.json`.
 
 **Manual review (browser, `npm start` → http://localhost:3000):**
 - Visual design quality, mobile/responsive layout, and accessibility (keyboard navigation, visible focus, status conveyed by text/icon and not colour alone, contrast).
@@ -69,3 +65,9 @@ Every mutation rewrites `data/lliuraments.json` and returns the updated data. Un
 4. **Mark a delivery:** The teacher can click an empty cell, enter the delivery date, and the cell immediately switches to *delivered* or *late* based on that date versus the deadline.
 5. **Lock + undo:** Once a delivery is marked the cell is locked (read-only), and the teacher can change or clear it only through an undo button that first shows a confirmation dialog.
 6. **Polish for production:** The teacher gets a finished-looking, mobile-friendly, accessible experience — clean styling, per-student delivered/late/pending totals and per-practice delivery % + days-remaining shown clearly, and status readable without relying on colour alone.
+
+## Tasks
+
+1:[done] T01 · Server + read-only grid — `tasks/T01-server-read-only-grid.md`
+2:[ready] T02 · Manage students — `tasks/T02-manage-students.md` (Depends on: T01)
+3:[ready] T03 · Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)

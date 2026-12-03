@@ -1,0 +1,308 @@
+/* Lliuraments — all page styles. Tokens are defined once on :root. */
+
+:root {
+  --bg: #eef1f5;
+  --card-bg: #ffffff;
+  --border: #e2e6ec;
+  --text: #1f2933;
+  --text-muted: #5b6472;
+  --accent: #1d4ed8;
+  --danger: #b42318;
+  --radius: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --badge-ok-bg: #e6f6ec;
+  --badge-ok-text: #14532d;
+  --badge-late-bg: #fdf0d5;
+  --badge-late-text: #7a4b0a;
+  --badge-pending-bg: #eef0f3;
+  --badge-pending-text: #3f4650;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  line-height: 1.45;
+}
+
+header.app-header,
+main,
+footer.app-footer {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+header.app-header {
+  padding-block: var(--space-5) var(--space-2);
+}
+
+header.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: 0.01em;
+}
+
+header .tagline {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+}
+
+main {
+  padding-block: var(--space-4);
+}
+
+/* Each content block is a card on the light-grey background. */
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4) var(--space-5);
+}
+
+.card h2 {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: 1.125rem;
+}
+
+footer.app-footer {
+  padding-block: var(--space-5);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- Grid table (desktop-first) ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.grid th,
+.grid td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.35;
+}
+
+.grid tbody tr:last-child th,
+.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.grid tfoot th,
+.grid tfoot td {
+  border-bottom: 0;
+  background: #f6f8fa;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Compact rows: single line of content, never taller than 56 px. */
+.grid tbody tr {
+  max-height: 56px;
+}
+
+/* Status badge and date sit side by side inside a cell. */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background: var(--badge-pending-bg);
+  color: var(--badge-pending-text);
+}
+
+.badge-delivered {
+  background: var(--badge-ok-bg);
+  color: var(--badge-ok-text);
+}
+
+.badge-late {
+  background: var(--badge-late-bg);
+  color: var(--badge-late-text);
+}
+
+.cell-date {
+  display: inline-block;
+  margin-left: var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Student name column: never wider than 280 px, sticky when scrolling. */
+.grid th.col-student,
+.grid th.cell-student {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card-bg);
+}
+
+.grid th.cell-student {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.grid th.col-student {
+  min-width: 180px;
+}
+
+/* Practice columns stay narrow; the title may wrap to two lines. */
+.grid th.col-practice {
+  max-width: 200px;
+  min-width: 150px;
+}
+
+.grid th.col-practice .p-title {
+  display: block;
+  white-space: normal;
+  font-weight: 600;
+}
+
+.grid th.col-practice .p-meta {
+  display: block;
+  white-space: normal;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.grid thead th {
+  background: #f6f8fa;
+}
+
+.grid th.col-summary,
+.grid td.cell-summary {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.status {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) 0;
+}
+
+.status-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Visible focus for keyboard users. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Mobile: the table becomes one card per student ---------- */
+
+@media (max-width: 699px) {
+  .card {
+    padding: var(--space-3);
+  }
+
+  .table-wrap {
+    overflow-x: hidden;
+  }
+
+  .grid,
+  .grid thead,
+  .grid tbody,
+  .grid tfoot,
+  .grid tr,
+  .grid th,
+  .grid td {
+    display: block;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Practice headers appear as blocks before the student cards. */
+  .grid thead tr {
+    display: contents;
+  }
+
+  .grid thead th.col-student,
+  .grid thead th.col-summary {
+    display: none;
+  }
+
+  .grid thead th.col-practice {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+  }
+
+  /* Each student row is a card. */
+  .grid tbody tr,
+  .grid tfoot tr {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+  }
+
+  /* The name cell sits full width at the top of the card, never sticky. */
+  .grid th.cell-student {
+    position: static;
+    background: var(--card-bg);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    overflow: visible;
+  }
+
+  /* Each data cell is one line: label left, content right. */
+  .grid td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+  }
+
+  .grid td::before {
+    content: attr(data-label);
+    flex: 0 0 50%;
+    min-width: 50%;
+    color: var(--text-muted);
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .grid td .cell-date {
+    margin-left: 0;
+  }
+}

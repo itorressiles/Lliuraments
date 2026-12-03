@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lliuraments — Seguiment de lliuraments per alumne</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Lliuraments</h1>
+    <p class="tagline">Seguiment de lliuraments per alumne</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="grid-title">
+      <h2 id="grid-title">Taula de lliuraments</h2>
+      <div class="table-wrap" role="region" aria-labelledby="grid-title" tabindex="0">
+        <p id="status" class="status" role="status">Carregant dades…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Lliuraments · dades de <code>data/lliuraments.json</code></p>
+  </footer>
+
+  <script src="main.js" type="module"></script>
+</body>
+</html>

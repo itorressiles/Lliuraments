@@ -1,0 +1,80 @@
+/**
+ * Pure domain logic for Lliuraments (no DOM, no http, no I/O).
+ * Shared by server.js, webs/main.js and the unit tests.
+ */
+
+/**
+ * Status of a single delivery for a practice.
+ *
+ * @param {{ date: string } | null | undefined} delivery - delivery with an
+ *   ISO `date` (YYYY-MM-DD), or null/undefined when nothing was delivered.
+ * @param {{ dueDate: string }} practice - practice with an ISO `dueDate`.
+ * @returns {"delivered" | "late" | "pending"}
+ */
+export function getStatus(delivery, practice) {
+  if (!delivery || !delivery.date) {
+    return "pending";
+  }
+  // ISO dates (YYYY-MM-DD) compare correctly as plain strings.
+  return delivery.date <= practice.dueDate ? "delivered" : "late";
+}
+
+/**
+ * Count delivered / late / pending deliveries for one student across all
+ * practices (one delivery slot per practice).
+ *
+ * @param {number|string} studentId
+ * @param {Array<{ id: number|string, dueDate: string }>} practices
+ * @param {Array<{ studentId: number|string, practiceId: number|string, date: string }>} deliveries
+ * @returns {{ delivered: number, late: number, pending: number }}
+ */
+export function getStudentCounts(studentId, practices, deliveries) {
+  const counts = { delivered: 0, late: 0, pending: 0 };
+  for (const practice of practices) {
+    const delivery =
+      deliveries.find(
+        (d) => d.studentId === studentId && d.practiceId === practice.id,
+      ) || null;
+    counts[getStatus(delivery, practice)] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Delivery summary for one practice: how many students have delivered, the
+ * delivered percentage (floored) and the calendar days left until the due
+ * date (negative = overdue, 0 = due today).
+ *
+ * @param {{ id: number|string, dueDate: string }} practice - the practice
+ *   being summarised (its `id` selects the deliveries, its `dueDate` the
+ *   remaining days).
+ * @param {Array<{ id: number|string }>} students
+ * @param {Array<{ studentId, practiceId, date: string }>} deliveries
+ * @param {Date} [today] - reference date (defaults to now); injectable for tests.
+ * @returns {{ delivered: number, total: number, percent: number, daysRemaining: number }}
+ */
+export function getPracticeSummary(practice, students, deliveries, today = new Date()) {
+  const total = students.length;
+  let delivered = 0;
+  for (const student of students) {
+    const delivery = deliveries.find(
+      (d) => d.studentId === student.id && d.practiceId === practice.id,
+    );
+    if (delivery) {
+      delivered += 1;
+    }
+  }
+  const percent = total === 0 ? 0 : Math.floor((delivered / total) * 100);
+
+  // daysRemaining counts calendar days from `today` to the due date.
+  const reference = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const [year, month, day] = practice.dueDate.split("-").map(Number);
+  const due = Date.UTC(year, month - 1, day);
+  const daysRemaining = Math.round((due - reference) / 86_400_000);
+
+  return { delivered, total, percent, daysRemaining };
+}
