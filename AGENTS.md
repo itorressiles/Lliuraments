@@ -1,0 +1,67 @@
+# AGENTS.md — OpenCode Harness
+
+This file documents the OpenCode agent harness for the Lliuraments project.
+
+## When to use the task workflow
+
+The task workflow (orchestrator → programmer → reviewer) runs **only** when the user invokes `/next-task` or explicitly asks to continue task development. For normal prompts (greetings, questions, debugging, explanations), respond normally and do **not** touch the "## Tasks" section of PLAN.md.
+
+## Task system
+
+- Each task is a Markdown file in `tasks/`, one file per task, containing its acceptance criteria.
+- The "## Tasks" section of `PLAN.md` is the **single source of truth** for task order and status.
+- Statuses: `N:[backlog]`, `N:[ready]`, `N:[in progress]`, `N:[in review]`, `N:[done]`.
+- `/next-task` picks the `[ready]` task with the lowest number, implements only that task, verifies every acceptance criterion, marks it `[done]` only when all criteria pass, and commits.
+
+## Agents
+
+| Agent | Mode | Role |
+|-------|------|------|
+| **orchestrator** | primary | Coordinates one task at a time. Reads PLAN.md, delegates to programmer and reviewer, marks the task done, and commits. Edits only PLAN.md (the "## Tasks" section). |
+| **programmer** | subagent | Implements exactly one task with small, dependency-free changes. Loads the `project-design` skill when writing HTML or CSS. Never edits PLAN.md or `tasks/*`. |
+| **reviewer** | subagent | Reviews changed files, runs `npm test`, checks every acceptance criterion, and reports whether the task can be marked done. Loads the `code-review` skill. Never edits files. |
+
+## Skills
+
+| Skill | Used by | Purpose |
+|-------|---------|---------|
+| **project-design** | programmer | Design rules for pages (structure, styles, tables, density, accessibility, mobile, responsive). Loaded when writing or modifying HTML/CSS. |
+| **code-review** | reviewer | Checklist for reviewing a task (tests, acceptance criteria, regressions, API-only data, server validation, textContent, design compliance, code quality). |
+
+## Project structure
+
+```
+/
+  server.js                 # Node server (node:http, node:fs, node:path only)
+  package.json              # "type":"module", scripts: start, test
+  data/
+    lliuraments.json        # single data file
+  webs/
+    index.html              # single page
+    styles.css              # all styles
+    main.js                 # browser DOM glue (fetch, render, events)
+    lliuraments.js          # pure domain logic (ES module, used by server + page + tests)
+  tests/
+    lliuraments.test.mjs    # unit tests for webs/lliuraments.js
+    api.test.mjs            # integration tests for the API
+```
+
+- The app starts with `npm start` and opens at http://localhost:3000.
+- `server.js` exports `createServer(dataFile)` for testing; it only calls `.listen()` when executed directly.
+- The page fetches data from `GET /api/data` with `cache: "no-store"`. All mutations go through the API. No data is hardcoded in the front-end.
+- No web files are placed at the repository root.
+
+## Validation
+
+- Run `npm test` (equivalent to `node --test`) to execute all tests in `tests/`.
+- Both the programmer and the reviewer run `npm test`. The reviewer includes the full output in the report.
+- A task is only "done" if every test passes.
+- No test may modify `data/lliuraments.json`.
+- API tests start `createServer` on port 0 with a temporary data copy and close the server after each test.
+- Nobody runs `npm start` during validation (it never terminates).
+
+## Language
+
+- All harness files (agents, commands, skills, this AGENTS.md), source code, comments, file/function/variable names, JSON keys, PLAN.md, task files, and commit messages are written in **English**, even when the user writes in Catalan.
+- Only user-facing text displayed on the web and README.md are written in **Catalan**.
+- Responses to the user are in the user's language.
