@@ -35,6 +35,22 @@
         <p id="form-status" class="status status-error" role="status" hidden></p>
       </form>
     </section>
+
+    <section class="card" aria-labelledby="practice-form-title">
+      <h2 id="practice-form-title">Afegir pràctica</h2>
+      <form id="practice-form" class="practice-form" aria-labelledby="practice-form-title">
+        <div class="field">
+          <label for="practice-title">Títol</label>
+          <input id="practice-title" name="title" type="text" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="practice-date">Data límit</label>
+          <input id="practice-date" name="dueDate" type="date" required>
+        </div>
+        <button id="practice-submit" class="btn-submit" type="submit">Afegeix</button>
+        <p id="practice-form-status" class="status status-error" role="status" hidden></p>
+      </form>
+    </section>
   </main>
 
   <footer class="app-footer">

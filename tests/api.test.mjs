@@ -153,3 +153,78 @@ test("DELETE /api/students/{id} removes the student and their deliveries", async
   // The other students' deliveries are untouched (10 total - 3 for student 1).
   assert.strictEqual(data.deliveries.length, 7);
 });
+
+test("POST /api/practices with a valid body returns 200 and the updated data", async () => {
+  const response = await fetch(`${baseUrl()}/api/practices`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Project 4: Extras", dueDate: "2027-01-15" }),
+  });
+  assert.strictEqual(response.status, 200);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+
+  const data = await response.json();
+  const added = data.practices.find((p) => p.title === "Project 4: Extras");
+  assert.ok(added, "the new practice is present in the response");
+  // Auto-increment id: the seed data uses ids 1-3, so the new practice is 4.
+  assert.strictEqual(added.id, 4);
+  assert.strictEqual(added.dueDate, "2027-01-15");
+  assert.strictEqual(data.practices.length, 4);
+});
+
+test("POST /api/practices with an empty title returns 400", async () => {
+  const response = await fetch(`${baseUrl()}/api/practices`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "", dueDate: "2027-01-15" }),
+  });
+  assert.strictEqual(response.status, 400);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  const body = await response.json();
+  assert.strictEqual(typeof body.error, "string");
+});
+
+test("POST /api/practices with an invalid dueDate returns 400", async () => {
+  const response = await fetch(`${baseUrl()}/api/practices`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Bad date", dueDate: "15/01/2027" }),
+  });
+  assert.strictEqual(response.status, 400);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  const body = await response.json();
+  assert.strictEqual(typeof body.error, "string");
+});
+
+test("PUT /api/practices/999 (unknown id) returns 404 with a JSON error", async () => {
+  const response = await fetch(`${baseUrl()}/api/practices/999`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Nobody", dueDate: "2027-01-15" }),
+  });
+  assert.strictEqual(response.status, 404);
+  assert.deepStrictEqual(await response.json(), { error: "Not found" });
+});
+
+test("DELETE /api/practices/{id} removes the practice and its deliveries", async () => {
+  // Practice 1 (Project 1) has four deliveries in the seed data.
+  const before = await (await fetch(`${baseUrl()}/api/data`)).json();
+  assert.strictEqual(
+    before.deliveries.filter((d) => d.practiceId === 1).length,
+    4,
+  );
+
+  const response = await fetch(`${baseUrl()}/api/practices/1`, {
+    method: "DELETE",
+  });
+  assert.strictEqual(response.status, 200);
+
+  const data = await response.json();
+  assert.ok(!data.practices.some((p) => p.id === 1), "practice 1 is removed");
+  assert.ok(
+    !data.deliveries.some((d) => d.practiceId === 1),
+    "practice 1's deliveries are cascade-deleted",
+  );
+  // The other practices' deliveries are untouched (10 total - 4 for practice 1).
+  assert.strictEqual(data.deliveries.length, 6);
+});

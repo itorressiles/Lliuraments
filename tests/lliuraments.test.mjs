@@ -10,6 +10,9 @@ import {
   addStudent,
   updateStudent,
   deleteStudent,
+  addPractice,
+  updatePractice,
+  deletePractice,
 } from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "P1", dueDate: "2026-10-15" };
@@ -179,4 +182,93 @@ test("deleteStudent returns the same data object when the id is unknown", () => 
     deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
   };
   assert.strictEqual(deleteStudent(data, 999), data);
+});
+
+test("addPractice appends a practice with the next id and does not mutate the input", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-10-15" },
+      { id: 7, title: "P7", dueDate: "2026-11-10" },
+    ],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+  const before = structuredClone(data);
+
+  const result = addPractice(data, { title: "P8", dueDate: "2026-12-01" });
+
+  // The new practice gets max existing id + 1 (7 -> 8).
+  assert.deepStrictEqual(result.practices[result.practices.length - 1], {
+    id: 8,
+    title: "P8",
+    dueDate: "2026-12-01",
+  });
+  // A new object is returned and the input is left untouched.
+  assert.notStrictEqual(result, data);
+  assert.deepStrictEqual(data, before);
+});
+
+test("updatePractice changes only the practice with the matching id", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-10-15" },
+      { id: 2, title: "P2", dueDate: "2026-11-10" },
+    ],
+    students: [],
+    deliveries: [],
+  };
+
+  const result = updatePractice(data, 1, { title: "P1 renamed", dueDate: "2026-10-20" });
+
+  assert.deepStrictEqual(result.practices, [
+    { id: 1, title: "P1 renamed", dueDate: "2026-10-20" },
+    { id: 2, title: "P2", dueDate: "2026-11-10" },
+  ]);
+  // The input object is not mutated.
+  assert.strictEqual(data.practices[0].title, "P1");
+});
+
+test("updatePractice returns the same data object when the id is unknown", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [],
+    deliveries: [],
+  };
+  assert.strictEqual(
+    updatePractice(data, 999, { title: "X", dueDate: "2026-10-20" }),
+    data,
+  );
+});
+
+test("deletePractice removes the practice and cascades its deliveries", () => {
+  const data = {
+    practices: [
+      { id: 1, title: "P1", dueDate: "2026-10-15" },
+      { id: 2, title: "P2", dueDate: "2026-11-10" },
+    ],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-10-12" },
+      { studentId: 1, practiceId: 2, date: "2026-11-14" },
+    ],
+  };
+
+  const result = deletePractice(data, 1);
+
+  // Practice 1 and every delivery with practiceId 1 are gone; practice 2's stays.
+  assert.deepStrictEqual(result.practices, [
+    { id: 2, title: "P2", dueDate: "2026-11-10" },
+  ]);
+  assert.deepStrictEqual(result.deliveries, [
+    { studentId: 1, practiceId: 2, date: "2026-11-14" },
+  ]);
+});
+
+test("deletePractice returns the same data object when the id is unknown", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+  assert.strictEqual(deletePractice(data, 999), data);
 });

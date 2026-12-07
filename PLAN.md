@@ -70,7 +70,7 @@ Every mutation rewrites `data/lliuraments.json` and returns the updated data. Un
 
 1:[done] T01 · Server + read-only grid — `tasks/T01-server-read-only-grid.md`
 2:[done] T02 · Manage students — `tasks/T02-manage-students.md` (Depends on: T01)
-3:[ready] T03 · Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)
-4:[backlog] T04 · Mark a delivery — `tasks/T04-mark-delivery.md` (Depends on: T02, T03)
+3:[done] T03 · Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)
+4:[ready] T04 · Mark a delivery — `tasks/T04-mark-delivery.md` (Depends on: T02, T03)
 5:[backlog] T05 · Lock + undo — `tasks/T05-lock-undo.md` (Depends on: T04)
 6:[backlog] T06 · Polish for production — `tasks/T06-polish-production.md` (Depends on: T04, T05)

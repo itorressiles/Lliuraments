@@ -193,6 +193,13 @@ footer.app-footer {
   font-size: 0.75rem;
 }
 
+/* Practice header actions sit on their own small-text line under the meta. */
+.grid th.col-practice .col-actions {
+  display: block;
+  margin-top: var(--space-1);
+  white-space: normal;
+}
+
 .grid thead th {
   background: #f6f8fa;
 }
@@ -378,8 +385,9 @@ footer.app-footer {
     margin-left: 0;
   }
 
-  /* The form stacks vertically so it never forces horizontal scroll. */
-  .student-form {
+  /* The forms stack vertically so they never force horizontal scroll. */
+  .student-form,
+  .practice-form {
     flex-direction: column;
     align-items: stretch;
   }

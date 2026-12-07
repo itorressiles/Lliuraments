@@ -135,3 +135,60 @@ export function deleteStudent(data, id) {
   );
   return { ...data, students, deliveries };
 }
+
+/**
+ * Add a practice. Returns a NEW data object with the practice appended and an
+ * auto-increment id (max existing practice id + 1). The input `data` is never
+ * mutated.
+ *
+ * @param {{ practices: Array, deliveries: Array }} data
+ * @param {{ title: string, dueDate: string }} practice - the new practice's fields.
+ * @returns a new data object with the practice added.
+ */
+export function addPractice(data, { title, dueDate }) {
+  const practices = data.practices.map((practice) => ({ ...practice }));
+  const nextId =
+    practices.reduce((max, practice) => Math.max(max, practice.id), 0) + 1;
+  practices.push({ id: nextId, title, dueDate });
+  return { ...data, practices };
+}
+
+/**
+ * Update the practice with the given id. Returns a NEW data object with that
+ * practice's title and due date replaced, or the original `data` unchanged when
+ * the id is not found.
+ *
+ * @param {{ practices: Array, deliveries: Array }} data
+ * @param {number|string} id - the practice id to change.
+ * @param {{ title: string, dueDate: string }} fields - the new field values.
+ * @returns a new data object, or `data` unchanged when the id is unknown.
+ */
+export function updatePractice(data, id, { title, dueDate }) {
+  if (!data.practices.some((practice) => practice.id === id)) {
+    return data;
+  }
+  const practices = data.practices.map((practice) =>
+    practice.id === id ? { ...practice, title, dueDate } : { ...practice },
+  );
+  return { ...data, practices };
+}
+
+/**
+ * Delete the practice with the given id and cascade-delete that practice's
+ * deliveries. Returns a NEW data object, or the original `data` unchanged when
+ * the id is not found.
+ *
+ * @param {{ practices: Array, deliveries: Array }} data
+ * @param {number|string} id - the practice id to remove.
+ * @returns a new data object, or `data` unchanged when the id is unknown.
+ */
+export function deletePractice(data, id) {
+  if (!data.practices.some((practice) => practice.id === id)) {
+    return data;
+  }
+  const practices = data.practices.filter((practice) => practice.id !== id);
+  const deliveries = data.deliveries.filter(
+    (delivery) => delivery.practiceId !== id,
+  );
+  return { ...data, practices, deliveries };
+}

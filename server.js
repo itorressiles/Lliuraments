@@ -11,6 +11,9 @@ import {
   addStudent,
   updateStudent,
   deleteStudent,
+  addPractice,
+  updatePractice,
+  deletePractice,
 } from "./webs/lliuraments.js";
 
 const MIME_TYPES = {
@@ -56,6 +59,20 @@ function resolveStaticPath(webRoot, pathname) {
     return null;
   }
   return candidate;
+}
+
+// A due date must be a real calendar date written as YYYY-MM-DD.
+function isValidDueDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
 }
 
 /** Send a JSON response with the given status code and body object. */
@@ -206,6 +223,81 @@ export function createServer(dataFile) {
       }
 
       // Any other method on a /api/students* path is an unknown route.
+      sendJson(res, 404, { error: "Not found" });
+      return;
+    }
+
+    // Practice mutations. Each re-reads the file, applies a pure helper from
+    // lliuraments.js, persists the result and echoes the updated data back.
+    const practiceMatch = pathname.match(/^\/api\/practices(?:\/(\d+))?$/);
+    if (practiceMatch) {
+      const id = practiceMatch[1] === undefined ? null : Number(practiceMatch[1]);
+
+      if (req.method === "POST" && id === null) {
+        readJsonBody(req, res, (body) => {
+          const title = typeof body.title === "string" ? body.title.trim() : "";
+          const dueDate =
+            typeof body.dueDate === "string" ? body.dueDate.trim() : "";
+          if (!title) {
+            sendJson(res, 400, { error: "Title is required" });
+            return;
+          }
+          if (!isValidDueDate(dueDate)) {
+            sendJson(res, 400, { error: "Due date is required" });
+            return;
+          }
+          const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+          const updated = addPractice(data, { title, dueDate });
+          writeData(dataPath, updated);
+          sendJson(res, 200, updated);
+        });
+        return;
+      }
+
+      if (req.method === "PUT" && id !== null) {
+        readJsonBody(req, res, (body) => {
+          const title = typeof body.title === "string" ? body.title.trim() : "";
+          const dueDate =
+            typeof body.dueDate === "string" ? body.dueDate.trim() : "";
+          if (!title) {
+            sendJson(res, 400, { error: "Title is required" });
+            return;
+          }
+          if (!isValidDueDate(dueDate)) {
+            sendJson(res, 400, { error: "Due date is required" });
+            return;
+          }
+          const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+          const updated = updatePractice(data, id, { title, dueDate });
+          if (updated === data) {
+            sendJson(res, 404, { error: "Not found" });
+            return;
+          }
+          writeData(dataPath, updated);
+          sendJson(res, 200, updated);
+        });
+        return;
+      }
+
+      if (req.method === "DELETE" && id !== null) {
+        let data;
+        try {
+          data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+        } catch {
+          sendJson(res, 404, { error: "Not found" });
+          return;
+        }
+        const updated = deletePractice(data, id);
+        if (updated === data) {
+          sendJson(res, 404, { error: "Not found" });
+          return;
+        }
+        writeData(dataPath, updated);
+        sendJson(res, 200, updated);
+        return;
+      }
+
+      // Any other method on a /api/practices* path is an unknown route.
       sendJson(res, 404, { error: "Not found" });
       return;
     }

@@ -19,12 +19,21 @@ let currentData = null;
 // The student currently being edited (null while adding a new student).
 let editingId = null;
 
+// The practice currently being edited (null while adding a new practice).
+let editingPracticeId = null;
+
 // Cached references to the static form controls (resolved once at startup).
 let nameInput;
 let groupInput;
 let submitButton;
 let studentForm;
 let formStatus;
+
+let practiceTitleInput;
+let practiceDateInput;
+let practiceSubmit;
+let practiceForm;
+let practiceFormStatus;
 
 /** Format an ISO date (YYYY-MM-DD) as DD/MM/YYYY. */
 function formatDate(iso) {
@@ -94,6 +103,7 @@ function buildTable(data) {
         `${formatDate(practice.dueDate)} · ${daysText(summary.daysRemaining)}`,
       ),
     );
+    th.appendChild(buildPracticeActions(practice));
     headRow.appendChild(th);
   }
   const summaryHead = el("th", "col-summary", "Resum");
@@ -175,6 +185,25 @@ function buildRowActions(student) {
   return actions;
 }
 
+/** Build the "Edita" / "Esborra" action buttons shown in a practice header. */
+function buildPracticeActions(practice) {
+  const actions = el("span", "col-actions");
+
+  const edit = el("button", "row-btn", "Edita");
+  edit.type = "button";
+  edit.dataset.action = "edit-practice";
+  edit.dataset.id = String(practice.id);
+
+  const remove = el("button", "row-btn row-btn-danger", "Esborra");
+  remove.type = "button";
+  remove.dataset.action = "delete-practice";
+  remove.dataset.id = String(practice.id);
+
+  actions.appendChild(edit);
+  actions.appendChild(remove);
+  return actions;
+}
+
 /** Redraw the grid table (or a Catalan message) inside the grid card. */
 function renderGrid(data) {
   const main = document.querySelector("main");
@@ -193,12 +222,14 @@ function renderGrid(data) {
   }
 }
 
-/** Redraw the grid from `data` and reset the form back to "add" mode. */
+/** Redraw the grid from `data` and reset the forms back to "add" mode. */
 function render(data) {
   currentData = data;
   editingId = null;
+  editingPracticeId = null;
   renderGrid(data);
   resetForm();
+  resetPracticeForm();
 }
 
 /** Put the form back into "add a new student" mode. */
@@ -214,6 +245,19 @@ function resetForm() {
   formStatus.textContent = "";
 }
 
+/** Put the practice form back into "add a new practice" mode. */
+function resetPracticeForm() {
+  if (!practiceForm) {
+    return;
+  }
+  editingPracticeId = null;
+  practiceTitleInput.value = "";
+  practiceDateInput.value = "";
+  practiceSubmit.textContent = "Afegeix";
+  practiceFormStatus.hidden = true;
+  practiceFormStatus.textContent = "";
+}
+
 /** Show a Catalan error message in the form area (visible feedback on failure). */
 function showFormError(message) {
   if (!formStatus) {
@@ -221,6 +265,15 @@ function showFormError(message) {
   }
   formStatus.textContent = message;
   formStatus.hidden = false;
+}
+
+/** Show a Catalan error message in the practice form area (feedback on failure). */
+function showPracticeError(message) {
+  if (!practiceFormStatus) {
+    return;
+  }
+  practiceFormStatus.textContent = message;
+  practiceFormStatus.hidden = false;
 }
 
 /** Pre-fill the form to edit an existing student and switch to "update" mode. */
@@ -233,8 +286,18 @@ function startEdit(student) {
   nameInput.focus();
 }
 
+/** Pre-fill the practice form to edit a practice and switch to "update" mode. */
+function startEditPractice(practice) {
+  editingPracticeId = practice.id;
+  practiceTitleInput.value = practice.title;
+  practiceDateInput.value = practice.dueDate;
+  practiceSubmit.textContent = "Actualitza";
+  practiceFormStatus.hidden = true;
+  practiceTitleInput.focus();
+}
+
 /** Send a mutation to the API; on success re-render from the JSON response. */
-async function mutate(method, url, body) {
+async function mutate(method, url, body, onError) {
   try {
     const options = { method, cache: "no-store" };
     if (body !== undefined) {
@@ -243,40 +306,59 @@ async function mutate(method, url, body) {
     }
     const response = await fetch(url, options);
     if (!response.ok) {
-      showFormError("S'ha produït un error en desar les dades.");
+      onError("S'ha produït un error en desar les dades.");
       return false;
     }
     const data = await response.json();
     render(data);
     return true;
   } catch {
-    showFormError("No s'ha pogut connectar amb el servidor.");
+    onError("No s'ha pogut connectar amb el servidor.");
     return false;
   }
 }
 
-/** Handle a click on a student row's "Edita" or "Esborra" button. */
+/** Handle a click on a student row's or a practice header's action button. */
 async function handleRowAction(event) {
   const button = event.target.closest("button[data-action]");
   if (!button || !currentData) {
     return;
   }
   const id = Number(button.dataset.id);
+  const action = button.dataset.action;
+
+  if (action === "edit-practice" || action === "delete-practice") {
+    const practice = currentData.practices.find((p) => p.id === id);
+    if (!practice) {
+      return;
+    }
+    if (action === "edit-practice") {
+      startEditPractice(practice);
+      return;
+    }
+    if (
+      window.confirm(`Segur que voleu esborar la pràctica ${practice.title}?`)
+    ) {
+      await mutate("DELETE", `/api/practices/${id}`, undefined, showPracticeError);
+    }
+    return;
+  }
+
   const student = currentData.students.find((s) => s.id === id);
   if (!student) {
     return;
   }
 
-  if (button.dataset.action === "edit") {
+  if (action === "edit") {
     startEdit(student);
     return;
   }
 
-  if (button.dataset.action === "delete") {
+  if (action === "delete") {
     if (!window.confirm(`Segur que voleu esborar l'alumne ${student.name}?`)) {
       return;
     }
-    await mutate("DELETE", `/api/students/${id}`, undefined);
+    await mutate("DELETE", `/api/students/${id}`, undefined, showFormError);
   }
 }
 
@@ -289,9 +371,29 @@ async function handleFormSubmit(event) {
   }
   const group = groupInput.value.trim();
   if (editingId === null) {
-    await mutate("POST", "/api/students", { name, group });
+    await mutate("POST", "/api/students", { name, group }, showFormError);
   } else {
-    await mutate("PUT", `/api/students/${editingId}`, { name, group });
+    await mutate("PUT", `/api/students/${editingId}`, { name, group }, showFormError);
+  }
+}
+
+/** Submit the practice form: create a new practice or update the edited one. */
+async function handlePracticeSubmit(event) {
+  event.preventDefault();
+  const title = practiceTitleInput.value.trim();
+  const dueDate = practiceDateInput.value.trim();
+  if (!title || !dueDate) {
+    return;
+  }
+  if (editingPracticeId === null) {
+    await mutate("POST", "/api/practices", { title, dueDate }, showPracticeError);
+  } else {
+    await mutate(
+      "PUT",
+      `/api/practices/${editingPracticeId}`,
+      { title, dueDate },
+      showPracticeError,
+    );
   }
 }
 
@@ -319,8 +421,15 @@ function init() {
   submitButton = document.getElementById("student-submit");
   formStatus = document.getElementById("form-status");
 
+  practiceForm = document.getElementById("practice-form");
+  practiceTitleInput = document.getElementById("practice-title");
+  practiceDateInput = document.getElementById("practice-date");
+  practiceSubmit = document.getElementById("practice-submit");
+  practiceFormStatus = document.getElementById("practice-form-status");
+
   main.addEventListener("click", handleRowAction);
   studentForm.addEventListener("submit", handleFormSubmit);
+  practiceForm.addEventListener("submit", handlePracticeSubmit);
 
   loadData();
 }
