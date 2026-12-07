@@ -1,6 +1,7 @@
 /**
  * Browser glue for the Lliuraments page: fetches data from the API, renders
- * the grid and wires the student-management form. Domain helpers live in
+ * the grid and wires the student-management form, the practice-management
+ * form and the inline per-cell delivery editor. Domain helpers live in
  * lliuraments.js. All data changes go through the API and re-render from the
  * server's JSON response (no full page reload).
  */
@@ -124,11 +125,9 @@ function buildTable(data) {
     name.appendChild(buildRowActions(student));
     row.appendChild(name);
     for (const practice of practices) {
-      const delivery =
-        deliveries.find(
-          (d) => d.studentId === student.id && d.practiceId === practice.id,
-        ) || null;
-      const cell = badge(getStatus(delivery, practice), delivery && delivery.date);
+      const cell = deliveryCell(data, student, practice);
+      cell.dataset.student = String(student.id);
+      cell.dataset.practice = String(practice.id);
       cell.setAttribute("data-label", practice.title);
       row.appendChild(cell);
     }
@@ -202,6 +201,95 @@ function buildPracticeActions(practice) {
   actions.appendChild(edit);
   actions.appendChild(remove);
   return actions;
+}
+
+/**
+ * Build one grid cell for a student/practice pair. A pending cell also gets a
+ * "Marca" button that opens the inline date editor.
+ */
+function deliveryCell(data, student, practice) {
+  const delivery =
+    data.deliveries.find(
+      (d) => d.studentId === student.id && d.practiceId === practice.id,
+    ) || null;
+  const cell = badge(getStatus(delivery, practice), delivery && delivery.date);
+  if (!delivery) {
+    const mark = el("button", "row-btn", "Marca");
+    mark.type = "button";
+    mark.dataset.action = "mark-delivery";
+    mark.dataset.student = String(student.id);
+    mark.dataset.practice = String(practice.id);
+    cell.appendChild(mark);
+  }
+  return cell;
+}
+
+/**
+ * Replace a cell's content with the inline date editor: a labelled date input
+ * plus the "Desa" and "Cancel·la" buttons, kept on one compact line (the
+ * wrapper wraps onto its own line on narrow screens so the cell stays one row).
+ */
+function openDeliveryEditor(cell) {
+  cell.replaceChildren();
+
+  const editor = el("span", "cell-editor");
+
+  const label = el("label", "editor-label", "Data d'lliurament");
+  label.htmlFor = "delivery-date";
+
+  const input = el("input", "editor-date");
+  input.type = "date";
+  input.id = "delivery-date";
+  input.name = "delivery-date";
+  input.required = true;
+
+  const save = el("button", "row-btn", "Desa");
+  save.type = "button";
+  save.dataset.action = "save-delivery";
+
+  const cancel = el("button", "row-btn", "Cancel·la");
+  cancel.type = "button";
+  cancel.dataset.action = "cancel-delivery";
+
+  editor.append(label, input, save, cancel);
+  cell.appendChild(editor);
+  input.focus();
+}
+
+/** Rebuild a cell from the current data (used by "Cancel·la"). */
+function restoreDeliveryCell(cell) {
+  const { students, practices } = currentData;
+  const student = students.find((s) => String(s.id) === cell.dataset.student);
+  const practice = practices.find((p) => String(p.id) === cell.dataset.practice);
+  if (!student || !practice) {
+    return;
+  }
+  cell.replaceChildren();
+  const rebuilt = deliveryCell(currentData, student, practice);
+  cell.append(...rebuilt.childNodes);
+}
+
+/** Show a Catalan error message inside the cell (visible feedback on failure). */
+function showCellError(cell, message) {
+  const status = el("p", "cell-error", message);
+  cell.appendChild(status);
+}
+
+/** Save the edited delivery through the API, then re-render from the response. */
+async function handleMarkDelivery(cell, input) {
+  const date = input.value;
+  if (!date) {
+    showCellError(cell, "Indiqueu la data d'lliurament.");
+    return;
+  }
+  const body = {
+    studentId: Number(cell.dataset.student),
+    practiceId: Number(cell.dataset.practice),
+    date,
+  };
+  await mutate("PUT", "/api/deliveries", body, (message) => {
+    showCellError(cell, message);
+  });
 }
 
 /** Redraw the grid table (or a Catalan message) inside the grid card. */
@@ -324,6 +412,26 @@ async function handleRowAction(event) {
   if (!button || !currentData) {
     return;
   }
+
+  // Delivery editor: "Marca" opens the inline date editor, "Desa" saves it
+  // through the API and "Cancel·la" closes it without any request.
+  if (button.dataset.action === "mark-delivery") {
+    openDeliveryEditor(button.closest("td"));
+    return;
+  }
+  if (button.dataset.action === "save-delivery") {
+    const cell = button.closest("td");
+    const input = cell.querySelector("input");
+    if (input) {
+      await handleMarkDelivery(cell, input);
+    }
+    return;
+  }
+  if (button.dataset.action === "cancel-delivery") {
+    restoreDeliveryCell(button.closest("td"));
+    return;
+  }
+
   const id = Number(button.dataset.id);
   const action = button.dataset.action;
 

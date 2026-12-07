@@ -14,6 +14,7 @@ import {
   addPractice,
   updatePractice,
   deletePractice,
+  markDelivery,
 } from "./webs/lliuraments.js";
 
 const MIME_TYPES = {
@@ -61,8 +62,9 @@ function resolveStaticPath(webRoot, pathname) {
   return candidate;
 }
 
-// A due date must be a real calendar date written as YYYY-MM-DD.
-function isValidDueDate(value) {
+// A date (practice due date or delivery date) must be a real calendar date
+// written as YYYY-MM-DD.
+function isValidDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return false;
   }
@@ -242,7 +244,7 @@ export function createServer(dataFile) {
             sendJson(res, 400, { error: "Title is required" });
             return;
           }
-          if (!isValidDueDate(dueDate)) {
+          if (!isValidDate(dueDate)) {
             sendJson(res, 400, { error: "Due date is required" });
             return;
           }
@@ -263,7 +265,7 @@ export function createServer(dataFile) {
             sendJson(res, 400, { error: "Title is required" });
             return;
           }
-          if (!isValidDueDate(dueDate)) {
+          if (!isValidDate(dueDate)) {
             sendJson(res, 400, { error: "Due date is required" });
             return;
           }
@@ -298,6 +300,48 @@ export function createServer(dataFile) {
       }
 
       // Any other method on a /api/practices* path is an unknown route.
+      sendJson(res, 404, { error: "Not found" });
+      return;
+    }
+
+    // Delivery mutation: mark (or replace) the delivery for a student/practice
+    // pair. Re-reads the file, applies the pure helper from lliuraments.js,
+    // persists the result and echoes the updated data back.
+    if (pathname === "/api/deliveries") {
+      if (req.method === "PUT") {
+        readJsonBody(req, res, (body) => {
+          const { studentId, practiceId } = body;
+          const date = typeof body.date === "string" ? body.date.trim() : "";
+          if (studentId === undefined || practiceId === undefined) {
+            sendJson(res, 400, { error: "studentId and practiceId are required" });
+            return;
+          }
+          if (!isValidDate(date)) {
+            sendJson(res, 400, { error: "Delivery date is required" });
+            return;
+          }
+          let data;
+          try {
+            data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+          } catch {
+            sendJson(res, 404, { error: "Not found" });
+            return;
+          }
+          if (
+            !data.students.some((student) => student.id === studentId) ||
+            !data.practices.some((practice) => practice.id === practiceId)
+          ) {
+            sendJson(res, 404, { error: "Not found" });
+            return;
+          }
+          const updated = markDelivery(data, { studentId, practiceId, date });
+          writeData(dataPath, updated);
+          sendJson(res, 200, updated);
+        });
+        return;
+      }
+
+      // Any other method on /api/deliveries is an unknown route.
       sendJson(res, 404, { error: "Not found" });
       return;
     }

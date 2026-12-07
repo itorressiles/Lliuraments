@@ -13,6 +13,7 @@ import {
   addPractice,
   updatePractice,
   deletePractice,
+  markDelivery,
 } from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "P1", dueDate: "2026-10-15" };
@@ -271,4 +272,51 @@ test("deletePractice returns the same data object when the id is unknown", () =>
     deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
   };
   assert.strictEqual(deletePractice(data, 999), data);
+});
+
+test("markDelivery adds a delivery when the (student, practice) pair is absent", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+
+  const result = markDelivery(data, { studentId: 1, practiceId: 2, date: "2026-11-03" });
+
+  // The new pair is present and the pre-existing delivery is preserved.
+  assert.deepStrictEqual(result.deliveries, [
+    { studentId: 1, practiceId: 1, date: "2026-10-12" },
+    { studentId: 1, practiceId: 2, date: "2026-11-03" },
+  ]);
+});
+
+test("markDelivery replaces the existing delivery without duplicating the pair", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+
+  const result = markDelivery(data, { studentId: 1, practiceId: 1, date: "2026-10-20" });
+
+  // The old date is replaced (not appended): the pair appears exactly once.
+  assert.deepStrictEqual(result.deliveries, [
+    { studentId: 1, practiceId: 1, date: "2026-10-20" },
+  ]);
+});
+
+test("markDelivery does not mutate the input data", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+  const before = structuredClone(data);
+
+  const result = markDelivery(data, { studentId: 1, practiceId: 2, date: "2026-11-03" });
+
+  // A new object and array are returned; the original data is left untouched.
+  assert.notStrictEqual(result, data);
+  assert.notStrictEqual(result.deliveries, data.deliveries);
+  assert.deepStrictEqual(data, before);
 });

@@ -228,3 +228,88 @@ test("DELETE /api/practices/{id} removes the practice and its deliveries", async
   // The other practices' deliveries are untouched (10 total - 4 for practice 1).
   assert.strictEqual(data.deliveries.length, 6);
 });
+
+test("PUT /api/deliveries with a new pair returns 200 and adds the delivery", async () => {
+  // Student 2 (Alan Turing) has no delivery for practice 3 in the seed data.
+  const response = await fetch(`${baseUrl()}/api/deliveries`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ studentId: 2, practiceId: 3, date: "2026-12-01" }),
+  });
+  assert.strictEqual(response.status, 200);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+
+  const data = await response.json();
+  const added = data.deliveries.find(
+    (d) => d.studentId === 2 && d.practiceId === 3,
+  );
+  assert.ok(added, "the new pair is present in the response");
+  assert.strictEqual(added.date, "2026-12-01");
+  // The seed data has 10 deliveries; the new pair brings the total to 11.
+  assert.strictEqual(data.deliveries.length, 11);
+});
+
+test("PUT /api/deliveries with an existing pair replaces its date", async () => {
+  // Student 1 already delivered practice 1 on 2026-10-12 in the seed data.
+  const response = await fetch(`${baseUrl()}/api/deliveries`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ studentId: 1, practiceId: 1, date: "2026-10-25" }),
+  });
+  assert.strictEqual(response.status, 200);
+
+  const data = await response.json();
+  const pair = data.deliveries.filter(
+    (d) => d.studentId === 1 && d.practiceId === 1,
+  );
+  // The date is replaced and the pair is not duplicated.
+  assert.strictEqual(pair.length, 1);
+  assert.strictEqual(pair[0].date, "2026-10-25");
+  assert.strictEqual(data.deliveries.length, 10);
+});
+
+test("PUT /api/deliveries with a missing date returns 400", async () => {
+  const response = await fetch(`${baseUrl()}/api/deliveries`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ studentId: 1, practiceId: 1 }),
+  });
+  assert.strictEqual(response.status, 400);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  const body = await response.json();
+  assert.strictEqual(typeof body.error, "string");
+});
+
+test("PUT /api/deliveries with a malformed date returns 400", async () => {
+  for (const date of ["2026/05/03", "not-a-date"]) {
+    const response = await fetch(`${baseUrl()}/api/deliveries`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId: 1, practiceId: 1, date }),
+    });
+    assert.strictEqual(response.status, 400);
+    assert.match(response.headers.get("content-type"), /application\/json/);
+    const body = await response.json();
+    assert.strictEqual(typeof body.error, "string");
+  }
+});
+
+test("PUT /api/deliveries with an unknown studentId returns 404", async () => {
+  const response = await fetch(`${baseUrl()}/api/deliveries`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ studentId: 999, practiceId: 1, date: "2026-10-12" }),
+  });
+  assert.strictEqual(response.status, 404);
+  assert.deepStrictEqual(await response.json(), { error: "Not found" });
+});
+
+test("PUT /api/deliveries with an unknown practiceId returns 404", async () => {
+  const response = await fetch(`${baseUrl()}/api/deliveries`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ studentId: 1, practiceId: 999, date: "2026-10-12" }),
+  });
+  assert.strictEqual(response.status, 404);
+  assert.deepStrictEqual(await response.json(), { error: "Not found" });
+});

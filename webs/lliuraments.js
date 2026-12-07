@@ -174,6 +174,24 @@ export function updatePractice(data, id, { title, dueDate }) {
 }
 
 /**
+ * Mark a delivery for one (studentId, practiceId) pair: the delivery is added
+ * when the pair is absent and replaced when it is already present. Returns a
+ * NEW data object; the input `data` is never mutated. The server validates the
+ * ids before calling this function, which only writes the pair.
+ *
+ * @param {{ deliveries: Array<{ studentId, practiceId, date: string }> }} data
+ * @param {{ studentId: number|string, practiceId: number|string, date: string }} delivery
+ * @returns a new data object with the pair added or replaced.
+ */
+export function markDelivery(data, { studentId, practiceId, date }) {
+  const deliveries = data.deliveries.filter(
+    (delivery) => delivery.studentId !== studentId || delivery.practiceId !== practiceId,
+  );
+  deliveries.push({ studentId, practiceId, date });
+  return { ...data, deliveries };
+}
+
+/**
  * Delete the practice with the given id and cascade-delete that practice's
  * deliveries. Returns a NEW data object, or the original `data` unchanged when
  * the id is not found.

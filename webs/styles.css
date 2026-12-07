@@ -295,6 +295,44 @@ footer.app-footer {
   color: var(--danger);
 }
 
+/* ---------- Inline delivery editor (pending cells) ---------- */
+
+/* The editor stays compact: label, date input and buttons sit side by side. */
+.cell-editor {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+}
+
+.editor-label {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.editor-date {
+  min-width: 0;
+  width: 9.5rem;
+  padding: 2px var(--space-1);
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--text);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.cell-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 /* Visible focus for keyboard users. */
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -379,6 +417,17 @@ footer.app-footer {
     white-space: normal;
     word-break: normal;
     overflow-wrap: normal;
+  }
+
+  /* The inline editor and its error message wrap onto a line of their own so
+     the card stays a stack of one-line rows (label left, content right). */
+  .grid td .cell-editor,
+  .grid td .cell-error {
+    flex: 1 1 100%;
+  }
+
+  .grid td .cell-editor {
+    justify-content: flex-end;
   }
 
   .grid td .cell-date {
