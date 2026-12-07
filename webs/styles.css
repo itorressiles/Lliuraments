@@ -166,9 +166,7 @@ footer.app-footer {
 
 .grid th.cell-student {
   max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
   font-weight: 600;
 }
 
@@ -214,6 +212,80 @@ footer.app-footer {
 .status-error {
   color: var(--danger);
   font-weight: 600;
+}
+
+/* ---------- Student management form ---------- */
+
+/* The add/edit form sits below the grid (forms for adding items go last). */
+.student-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field input {
+  min-width: 12rem;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--text);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* The submit button is a filled primary action, distinct from row buttons. */
+.btn-submit {
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-submit:hover {
+  filter: brightness(0.95);
+}
+
+/* ---------- Row actions (Edit / Delete next to the student name) ---------- */
+
+.row-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+}
+
+/* Small text-only buttons: no background, no border. */
+.row-btn {
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Delete is visually distinct from the other row action (colour + text). */
+.row-btn-danger {
+  color: var(--danger);
 }
 
 /* Visible focus for keyboard users. */
@@ -304,5 +376,24 @@ footer.app-footer {
 
   .grid td .cell-date {
     margin-left: 0;
+  }
+
+  /* The form stacks vertically so it never forces horizontal scroll. */
+  .student-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .field {
+    width: 100%;
+  }
+
+  .field input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .btn-submit {
+    align-self: flex-start;
   }
 }

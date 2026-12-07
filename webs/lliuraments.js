@@ -78,3 +78,60 @@ export function getPracticeSummary(practice, students, deliveries, today = new D
 
   return { delivered, total, percent, daysRemaining };
 }
+
+/**
+ * Add a student. Returns a NEW data object with the student appended and an
+ * auto-increment id (max existing student id + 1). The input `data` is never
+ * mutated.
+ *
+ * @param {{ students: Array, deliveries: Array }} data
+ * @param {{ name: string, group: string }} student - the new student's fields.
+ * @returns a new data object with the student added.
+ */
+export function addStudent(data, { name, group }) {
+  const students = data.students.map((student) => ({ ...student }));
+  const nextId =
+    students.reduce((max, student) => Math.max(max, student.id), 0) + 1;
+  students.push({ id: nextId, name, group });
+  return { ...data, students };
+}
+
+/**
+ * Update the student with the given id. Returns a NEW data object with that
+ * student's name and group replaced, or the original `data` unchanged when the
+ * id is not found.
+ *
+ * @param {{ students: Array, deliveries: Array }} data
+ * @param {number|string} id - the student id to change.
+ * @param {{ name: string, group: string }} fields - the new field values.
+ * @returns a new data object, or `data` unchanged when the id is unknown.
+ */
+export function updateStudent(data, id, { name, group }) {
+  if (!data.students.some((student) => student.id === id)) {
+    return data;
+  }
+  const students = data.students.map((student) =>
+    student.id === id ? { ...student, name, group } : { ...student },
+  );
+  return { ...data, students };
+}
+
+/**
+ * Delete the student with the given id and cascade-delete that student's
+ * deliveries. Returns a NEW data object, or the original `data` unchanged when
+ * the id is not found.
+ *
+ * @param {{ students: Array, deliveries: Array }} data
+ * @param {number|string} id - the student id to remove.
+ * @returns a new data object, or `data` unchanged when the id is unknown.
+ */
+export function deleteStudent(data, id) {
+  if (!data.students.some((student) => student.id === id)) {
+    return data;
+  }
+  const students = data.students.filter((student) => student.id !== id);
+  const deliveries = data.deliveries.filter(
+    (delivery) => delivery.studentId !== id,
+  );
+  return { ...data, students, deliveries };
+}

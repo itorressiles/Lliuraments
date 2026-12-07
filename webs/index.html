@@ -16,8 +16,24 @@
     <section class="card" aria-labelledby="grid-title">
       <h2 id="grid-title">Taula de lliuraments</h2>
       <div class="table-wrap" role="region" aria-labelledby="grid-title" tabindex="0">
-        <p id="status" class="status" role="status">Carregant dades…</p>
+        <p id="grid-status" class="status" role="status">Carregant dades…</p>
       </div>
+    </section>
+
+    <section class="card" aria-labelledby="student-form-title">
+      <h2 id="student-form-title">Afegir alumne</h2>
+      <form id="student-form" class="student-form" aria-labelledby="student-form-title">
+        <div class="field">
+          <label for="student-name">Nom</label>
+          <input id="student-name" name="name" type="text" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="student-group">Grup</label>
+          <input id="student-group" name="group" type="text" autocomplete="off">
+        </div>
+        <button id="student-submit" class="btn-submit" type="submit">Afegeix</button>
+        <p id="form-status" class="status status-error" role="status" hidden></p>
+      </form>
     </section>
   </main>
 

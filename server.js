@@ -7,6 +7,11 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  addStudent,
+  updateStudent,
+  deleteStudent,
+} from "./webs/lliuraments.js";
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -17,6 +22,9 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
 };
+
+// Request bodies larger than this are rejected with a 400 (server rule).
+const MAX_BODY_BYTES = 100 * 1024;
 
 // Absolute path of this module's directory (works on POSIX paths).
 const MODULE_DIR = path.dirname(new URL(import.meta.url).pathname);
@@ -50,10 +58,72 @@ function resolveStaticPath(webRoot, pathname) {
   return candidate;
 }
 
+/** Send a JSON response with the given status code and body object. */
+function sendJson(res, status, payload) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(payload));
+}
+
+/**
+ * Persist the data object: write to a temp file in the same directory, then
+ * atomically rename it over the real data file (never cached in memory).
+ */
+function writeData(dataPath, data) {
+  const tmpPath = path.join(
+    path.dirname(dataPath),
+    `.${path.basename(dataPath)}.${process.pid}.${Date.now()}.tmp`,
+  );
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2));
+  fs.renameSync(tmpPath, dataPath);
+}
+
+/**
+ * Accumulate the request body, then invoke `callback(parsedBody)` with the
+ * parsed JSON object. A body larger than MAX_BODY_BYTES or that is not a JSON
+ * object is answered with a 400 and `callback` is never called.
+ */
+function readJsonBody(req, res, callback) {
+  const chunks = [];
+  let size = 0;
+  let aborted = false;
+
+  req.on("data", (chunk) => {
+    if (aborted) {
+      return;
+    }
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      aborted = true;
+      sendJson(res, 400, { error: "Payload too large" });
+      req.resume(); // drain the rest of the oversized body
+      return;
+    }
+    chunks.push(chunk);
+  });
+
+  req.on("end", () => {
+    if (aborted) {
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      sendJson(res, 400, { error: "Malformed JSON" });
+      return;
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      sendJson(res, 400, { error: "Invalid body" });
+      return;
+    }
+    callback(parsed);
+  });
+}
+
 /**
  * Create the http.Server. The data file is read from disk on every request
  * (never cached in memory). The server is returned without listen() being
- * called so tests can bind it to port 0.
+ * called so tests can bind it to an ephemeral port.
  */
 export function createServer(dataFile) {
   const webRoot = path.resolve(MODULE_DIR, "webs");
@@ -62,23 +132,86 @@ export function createServer(dataFile) {
   return http.createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
 
-    if (pathname === "/api/data") {
+    // Read-only data endpoint.
+    if (req.method === "GET" && pathname === "/api/data") {
       let data;
       try {
         data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
       } catch {
-        res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: "Not found" }));
+        sendJson(res, 404, { error: "Not found" });
         return;
       }
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(data));
+      sendJson(res, 200, data);
+      return;
+    }
+
+    // Student mutations. Each re-reads the file, applies a pure helper from
+    // lliuraments.js, persists the result and echoes the updated data back.
+    const studentMatch = pathname.match(/^\/api\/students(?:\/(\d+))?$/);
+    if (studentMatch) {
+      const id = studentMatch[1] === undefined ? null : Number(studentMatch[1]);
+
+      if (req.method === "POST" && id === null) {
+        readJsonBody(req, res, (body) => {
+          const name = typeof body.name === "string" ? body.name.trim() : "";
+          if (!name) {
+            sendJson(res, 400, { error: "Name is required" });
+            return;
+          }
+          const group = typeof body.group === "string" ? body.group.trim() : "";
+          const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+          const updated = addStudent(data, { name, group });
+          writeData(dataPath, updated);
+          sendJson(res, 200, updated);
+        });
+        return;
+      }
+
+      if (req.method === "PUT" && id !== null) {
+        readJsonBody(req, res, (body) => {
+          const name = typeof body.name === "string" ? body.name.trim() : "";
+          if (!name) {
+            sendJson(res, 400, { error: "Name is required" });
+            return;
+          }
+          const group = typeof body.group === "string" ? body.group.trim() : "";
+          const data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+          const updated = updateStudent(data, id, { name, group });
+          if (updated === data) {
+            sendJson(res, 404, { error: "Not found" });
+            return;
+          }
+          writeData(dataPath, updated);
+          sendJson(res, 200, updated);
+        });
+        return;
+      }
+
+      if (req.method === "DELETE" && id !== null) {
+        let data;
+        try {
+          data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+        } catch {
+          sendJson(res, 404, { error: "Not found" });
+          return;
+        }
+        const updated = deleteStudent(data, id);
+        if (updated === data) {
+          sendJson(res, 404, { error: "Not found" });
+          return;
+        }
+        writeData(dataPath, updated);
+        sendJson(res, 200, updated);
+        return;
+      }
+
+      // Any other method on a /api/students* path is an unknown route.
+      sendJson(res, 404, { error: "Not found" });
       return;
     }
 
     if (pathname.startsWith("/api/")) {
-      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ error: "Not found" }));
+      sendJson(res, 404, { error: "Not found" });
       return;
     }
 

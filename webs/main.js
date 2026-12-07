@@ -1,6 +1,8 @@
 /**
- * Browser glue for the Lliuraments page: fetches data from the API and
- * renders the read-only grid. Domain helpers live in lliuraments.js.
+ * Browser glue for the Lliuraments page: fetches data from the API, renders
+ * the grid and wires the student-management form. Domain helpers live in
+ * lliuraments.js. All data changes go through the API and re-render from the
+ * server's JSON response (no full page reload).
  */
 import {
   getStatus,
@@ -10,6 +12,19 @@ import {
 
 // User-facing (Catalan) labels for the internal status keys.
 const STATUS_LABELS = { delivered: "Lliurat", late: "Tard", pending: "Pendent" };
+
+// The single data object, kept in sync with the server after every mutation.
+let currentData = null;
+
+// The student currently being edited (null while adding a new student).
+let editingId = null;
+
+// Cached references to the static form controls (resolved once at startup).
+let nameInput;
+let groupInput;
+let submitButton;
+let studentForm;
+let formStatus;
 
 /** Format an ISO date (YYYY-MM-DD) as DD/MM/YYYY. */
 function formatDate(iso) {
@@ -56,7 +71,7 @@ function badge(status, date) {
   return cell;
 }
 
-/** Build the whole grid table from the loaded data. */
+/** Build the grid table (header, student rows, footer) from the loaded data. */
 function buildTable(data) {
   const { practices, students, deliveries } = data;
   const table = el("table", "grid");
@@ -90,11 +105,13 @@ function buildTable(data) {
   const body = el("tbody");
   for (const student of students) {
     const row = el("tr");
-    const name = el("th", "cell-student", student.name);
+    const name = el("th", "cell-student");
     name.scope = "row";
+    name.appendChild(el("span", "student-name", student.name));
     if (student.group) {
       name.appendChild(el("span", "group", ` (${student.group})`));
     }
+    name.appendChild(buildRowActions(student));
     row.appendChild(name);
     for (const practice of practices) {
       const delivery =
@@ -139,21 +156,33 @@ function buildTable(data) {
   return table;
 }
 
-/** Draw the page: either the grid, or a Catalan message in its place. */
-function render(data) {
+/** Build the "Edita" / "Esborra" action buttons shown next to a student name. */
+function buildRowActions(student) {
+  const actions = el("span", "row-actions");
+
+  const edit = el("button", "row-btn", "Edita");
+  edit.type = "button";
+  edit.dataset.action = "edit";
+  edit.dataset.id = String(student.id);
+
+  const remove = el("button", "row-btn row-btn-danger", "Esborra");
+  remove.type = "button";
+  remove.dataset.action = "delete";
+  remove.dataset.id = String(student.id);
+
+  actions.appendChild(edit);
+  actions.appendChild(remove);
+  return actions;
+}
+
+/** Redraw the grid table (or a Catalan message) inside the grid card. */
+function renderGrid(data) {
   const main = document.querySelector("main");
-  main.replaceChildren();
-
-  const section = el("section", "card");
-  section.setAttribute("aria-labelledby", "grid-title");
-  const title = el("h2", null, "Taula de lliuraments");
-  title.id = "grid-title";
-  section.appendChild(title);
-
-  const wrap = el("div", "table-wrap");
-  wrap.setAttribute("role", "region");
-  wrap.setAttribute("aria-labelledby", "grid-title");
-  wrap.tabIndex = 0;
+  const wrap = main.querySelector(".table-wrap");
+  if (!wrap) {
+    return;
+  }
+  wrap.replaceChildren();
 
   if (!data || !Array.isArray(data.practices) || !Array.isArray(data.students)) {
     wrap.appendChild(el("p", "status status-error", "Error en carregar les dades."));
@@ -162,11 +191,111 @@ function render(data) {
   } else {
     wrap.appendChild(buildTable(data));
   }
-
-  section.appendChild(wrap);
-  main.appendChild(section);
 }
 
+/** Redraw the grid from `data` and reset the form back to "add" mode. */
+function render(data) {
+  currentData = data;
+  editingId = null;
+  renderGrid(data);
+  resetForm();
+}
+
+/** Put the form back into "add a new student" mode. */
+function resetForm() {
+  if (!studentForm) {
+    return;
+  }
+  editingId = null;
+  nameInput.value = "";
+  groupInput.value = "";
+  submitButton.textContent = "Afegeix";
+  formStatus.hidden = true;
+  formStatus.textContent = "";
+}
+
+/** Show a Catalan error message in the form area (visible feedback on failure). */
+function showFormError(message) {
+  if (!formStatus) {
+    return;
+  }
+  formStatus.textContent = message;
+  formStatus.hidden = false;
+}
+
+/** Pre-fill the form to edit an existing student and switch to "update" mode. */
+function startEdit(student) {
+  editingId = student.id;
+  nameInput.value = student.name;
+  groupInput.value = student.group || "";
+  submitButton.textContent = "Actualitza";
+  formStatus.hidden = true;
+  nameInput.focus();
+}
+
+/** Send a mutation to the API; on success re-render from the JSON response. */
+async function mutate(method, url, body) {
+  try {
+    const options = { method, cache: "no-store" };
+    if (body !== undefined) {
+      options.headers = { "Content-Type": "application/json" };
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(url, options);
+    if (!response.ok) {
+      showFormError("S'ha produït un error en desar les dades.");
+      return false;
+    }
+    const data = await response.json();
+    render(data);
+    return true;
+  } catch {
+    showFormError("No s'ha pogut connectar amb el servidor.");
+    return false;
+  }
+}
+
+/** Handle a click on a student row's "Edita" or "Esborra" button. */
+async function handleRowAction(event) {
+  const button = event.target.closest("button[data-action]");
+  if (!button || !currentData) {
+    return;
+  }
+  const id = Number(button.dataset.id);
+  const student = currentData.students.find((s) => s.id === id);
+  if (!student) {
+    return;
+  }
+
+  if (button.dataset.action === "edit") {
+    startEdit(student);
+    return;
+  }
+
+  if (button.dataset.action === "delete") {
+    if (!window.confirm(`Segur que voleu esborar l'alumne ${student.name}?`)) {
+      return;
+    }
+    await mutate("DELETE", `/api/students/${id}`, undefined);
+  }
+}
+
+/** Submit the student form: create a new student or update the edited one. */
+async function handleFormSubmit(event) {
+  event.preventDefault();
+  const name = nameInput.value.trim();
+  if (!name) {
+    return;
+  }
+  const group = groupInput.value.trim();
+  if (editingId === null) {
+    await mutate("POST", "/api/students", { name, group });
+  } else {
+    await mutate("PUT", `/api/students/${editingId}`, { name, group });
+  }
+}
+
+/** Load the data from the API and render the grid. */
 async function loadData() {
   let data = null;
   try {
@@ -181,4 +310,19 @@ async function loadData() {
   render(data);
 }
 
-loadData();
+/** Wire the static form and grid event handlers, then load the data. */
+function init() {
+  const main = document.querySelector("main");
+  studentForm = document.getElementById("student-form");
+  nameInput = document.getElementById("student-name");
+  groupInput = document.getElementById("student-group");
+  submitButton = document.getElementById("student-submit");
+  formStatus = document.getElementById("form-status");
+
+  main.addEventListener("click", handleRowAction);
+  studentForm.addEventListener("submit", handleFormSubmit);
+
+  loadData();
+}
+
+init();

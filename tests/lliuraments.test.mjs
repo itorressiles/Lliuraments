@@ -7,6 +7,9 @@ import {
   getStatus,
   getStudentCounts,
   getPracticeSummary,
+  addStudent,
+  updateStudent,
+  deleteStudent,
 } from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "P1", dueDate: "2026-10-15" };
@@ -92,4 +95,88 @@ test("getPracticeSummary returns delivered, total, percent and daysRemaining", (
     getPracticeSummary(p7, three, [{ studentId: 1, practiceId: 7, date: "2026-10-12" }], new Date(2026, 9, 1)),
     { delivered: 1, total: 3, percent: 33, daysRemaining: 14 },
   );
+});
+
+test("addStudent appends a student with the next id and does not mutate the input", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [
+      { id: 1, name: "Ada", group: "2A" },
+      { id: 7, name: "Alan", group: "2B" },
+    ],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+  const before = structuredClone(data);
+
+  const result = addStudent(data, { name: "Grace", group: "2A" });
+
+  // The new student gets max existing id + 1 (7 -> 8).
+  assert.deepStrictEqual(result.students[result.students.length - 1], {
+    id: 8,
+    name: "Grace",
+    group: "2A",
+  });
+  // A new object is returned and the input is left untouched.
+  assert.notStrictEqual(result, data);
+  assert.deepStrictEqual(data, before);
+});
+
+test("updateStudent changes only the student with the matching id", () => {
+  const data = {
+    practices: [],
+    students: [
+      { id: 1, name: "Ada", group: "2A" },
+      { id: 2, name: "Alan", group: "2B" },
+    ],
+    deliveries: [],
+  };
+
+  const result = updateStudent(data, 1, { name: "Ada L.", group: "2C" });
+
+  assert.deepStrictEqual(result.students, [
+    { id: 1, name: "Ada L.", group: "2C" },
+    { id: 2, name: "Alan", group: "2B" },
+  ]);
+  // The input object is not mutated.
+  assert.strictEqual(data.students[0].name, "Ada");
+});
+
+test("updateStudent returns the same data object when the id is unknown", () => {
+  const data = {
+    practices: [],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [],
+  };
+  assert.strictEqual(updateStudent(data, 999, { name: "X", group: "Y" }), data);
+});
+
+test("deleteStudent removes the student and cascades their deliveries", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [
+      { id: 1, name: "Ada", group: "2A" },
+      { id: 2, name: "Alan", group: "2B" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-10-12" },
+      { studentId: 2, practiceId: 1, date: "2026-10-14" },
+    ],
+  };
+
+  const result = deleteStudent(data, 1);
+
+  // Student 1 and every delivery with studentId 1 are gone; student 2's stays.
+  assert.deepStrictEqual(result.students, [{ id: 2, name: "Alan", group: "2B" }]);
+  assert.deepStrictEqual(result.deliveries, [
+    { studentId: 2, practiceId: 1, date: "2026-10-14" },
+  ]);
+});
+
+test("deleteStudent returns the same data object when the id is unknown", () => {
+  const data = {
+    practices: [],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+  assert.strictEqual(deleteStudent(data, 999), data);
 });

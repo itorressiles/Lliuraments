@@ -93,3 +93,63 @@ test("path traversal outside webs/ is rejected with 404", async () => {
   const encoded = await fetch(`${baseUrl()}/..%2f..%2fdata%2flliuraments.json`);
   assert.strictEqual(encoded.status, 404);
 });
+
+test("POST /api/students with a valid body returns 200 and the updated data", async () => {
+  const response = await fetch(`${baseUrl()}/api/students`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Marie Curie", group: "2C" }),
+  });
+  assert.strictEqual(response.status, 200);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+
+  const data = await response.json();
+  const added = data.students.find((s) => s.name === "Marie Curie");
+  assert.ok(added, "the new student is present in the response");
+  // Auto-increment id: the seed data uses ids 1-5, so the new student is 6.
+  assert.strictEqual(added.id, 6);
+  assert.strictEqual(added.group, "2C");
+  assert.strictEqual(data.students.length, 6);
+});
+
+test("POST /api/students with an empty name returns 400", async () => {
+  const response = await fetch(`${baseUrl()}/api/students`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "", group: "2A" }),
+  });
+  assert.strictEqual(response.status, 400);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  const body = await response.json();
+  assert.strictEqual(typeof body.error, "string");
+});
+
+test("PUT /api/students/999 (unknown id) returns 404 with a JSON error", async () => {
+  const response = await fetch(`${baseUrl()}/api/students/999`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Nobody", group: "2A" }),
+  });
+  assert.strictEqual(response.status, 404);
+  assert.deepStrictEqual(await response.json(), { error: "Not found" });
+});
+
+test("DELETE /api/students/{id} removes the student and their deliveries", async () => {
+  // Student 1 (Ada Lovelace) has three deliveries in the seed data.
+  const before = await (await fetch(`${baseUrl()}/api/data`)).json();
+  assert.strictEqual(before.deliveries.filter((d) => d.studentId === 1).length, 3);
+
+  const response = await fetch(`${baseUrl()}/api/students/1`, {
+    method: "DELETE",
+  });
+  assert.strictEqual(response.status, 200);
+
+  const data = await response.json();
+  assert.ok(!data.students.some((s) => s.id === 1), "student 1 is removed");
+  assert.ok(
+    !data.deliveries.some((d) => d.studentId === 1),
+    "student 1's deliveries are cascade-deleted",
+  );
+  // The other students' deliveries are untouched (10 total - 3 for student 1).
+  assert.strictEqual(data.deliveries.length, 7);
+});
