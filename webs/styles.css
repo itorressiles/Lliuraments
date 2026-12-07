@@ -155,6 +155,12 @@ footer.app-footer {
   font-size: 0.8125rem;
 }
 
+/* The locked-cell "Desmarca" button sits on the same line as the badge and
+   the date (the editor's own buttons are spaced by the .cell-editor gap). */
+.cell-date + .row-btn {
+  margin-left: var(--space-2);
+}
+
 /* Student name column: never wider than 280 px, sticky when scrolling. */
 .grid th.col-student,
 .grid th.cell-student {

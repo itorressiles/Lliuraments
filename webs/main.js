@@ -205,7 +205,9 @@ function buildPracticeActions(practice) {
 
 /**
  * Build one grid cell for a student/practice pair. A pending cell also gets a
- * "Marca" button that opens the inline date editor.
+ * "Marca" button that opens the inline date editor. A marked (delivered/late)
+ * cell is locked: it shows the badge, the date and a "Desmarca" button that
+ * asks for confirmation before reopening the editor.
  */
 function deliveryCell(data, student, practice) {
   const delivery =
@@ -220,16 +222,25 @@ function deliveryCell(data, student, practice) {
     mark.dataset.student = String(student.id);
     mark.dataset.practice = String(practice.id);
     cell.appendChild(mark);
+    return cell;
   }
+  // Locked cell: the undo button is the only way to edit it again.
+  const unmark = el("button", "row-btn", "Desmarca");
+  unmark.type = "button";
+  unmark.dataset.action = "unmark-delivery";
+  unmark.dataset.student = String(student.id);
+  unmark.dataset.practice = String(practice.id);
+  cell.appendChild(unmark);
   return cell;
 }
 
 /**
  * Replace a cell's content with the inline date editor: a labelled date input
- * plus the "Desa" and "Cancel·la" buttons, kept on one compact line (the
- * wrapper wraps onto its own line on narrow screens so the cell stays one row).
+ * (pre-filled with `prefill` when reopening a locked cell) plus the "Desa"
+ * and "Cancel·la" buttons, kept on one compact line (the wrapper wraps onto
+ * its own line on narrow screens so the cell stays one row).
  */
-function openDeliveryEditor(cell) {
+function openDeliveryEditor(cell, prefill) {
   cell.replaceChildren();
 
   const editor = el("span", "cell-editor");
@@ -242,16 +253,25 @@ function openDeliveryEditor(cell) {
   input.id = "delivery-date";
   input.name = "delivery-date";
   input.required = true;
+  if (prefill) {
+    input.value = prefill;
+  }
 
   const save = el("button", "row-btn", "Desa");
   save.type = "button";
   save.dataset.action = "save-delivery";
 
-  const cancel = el("button", "row-btn", "Cancel·la");
-  cancel.type = "button";
-  cancel.dataset.action = "cancel-delivery";
+  // A pending cell offers "Cancel·la" (close the editor); a reopened locked
+  // cell offers "Esborra" (clear the delivery through the API) instead.
+  const second = prefill
+    ? el("button", "row-btn row-btn-danger", "Esborra")
+    : el("button", "row-btn", "Cancel·la");
+  second.type = "button";
+  second.dataset.action = prefill ? "delete-delivery" : "cancel-delivery";
+  second.dataset.student = String(cell.dataset.student);
+  second.dataset.practice = String(cell.dataset.practice);
 
-  editor.append(label, input, save, cancel);
+  editor.append(label, input, save, second);
   cell.appendChild(editor);
   input.focus();
 }
@@ -429,6 +449,49 @@ async function handleRowAction(event) {
   }
   if (button.dataset.action === "cancel-delivery") {
     restoreDeliveryCell(button.closest("td"));
+    return;
+  }
+
+  // Locked cell: "Desmarca" asks for confirmation and, when accepted,
+  // reopens the editor pre-filled with the current delivery date.
+  if (button.dataset.action === "unmark-delivery") {
+    const cell = button.closest("td");
+    const student = currentData.students.find(
+      (s) => String(s.id) === button.dataset.student,
+    );
+    const practice = currentData.practices.find(
+      (p) => String(p.id) === button.dataset.practice,
+    );
+    const delivery = currentData.deliveries.find(
+      (d) =>
+        String(d.studentId) === button.dataset.student &&
+        String(d.practiceId) === button.dataset.practice,
+    );
+    if (!student || !practice || !delivery) {
+      return;
+    }
+    if (
+      !window.confirm(
+        `Segur que voleu desmarcar l'lliurament d'${student.name} a ${practice.title}?`,
+      )
+    ) {
+      return;
+    }
+    openDeliveryEditor(cell, delivery.date);
+    return;
+  }
+
+  // Unlocked editor: "Esborra" clears the delivery through the API.
+  if (button.dataset.action === "delete-delivery") {
+    const cell = button.closest("td");
+    await mutate(
+      "DELETE",
+      `/api/deliveries/${button.dataset.student}/${button.dataset.practice}`,
+      undefined,
+      (message) => {
+        showCellError(cell, message);
+      },
+    );
     return;
   }
 

@@ -15,6 +15,7 @@ import {
   updatePractice,
   deletePractice,
   markDelivery,
+  unmarkDelivery,
 } from "./webs/lliuraments.js";
 
 const MIME_TYPES = {
@@ -342,6 +343,41 @@ export function createServer(dataFile) {
       }
 
       // Any other method on /api/deliveries is an unknown route.
+      sendJson(res, 404, { error: "Not found" });
+      return;
+    }
+
+    // Delivery mutation: unmark (remove) the delivery of one student/practice
+    // pair, the only way to unlock a locked cell. The two numeric ids are
+    // parsed from the path. Re-reads the file, applies the pure helper from
+    // lliuraments.js, persists the result and echoes the updated data back;
+    // a pair without a delivery answers 404 with a JSON error.
+    const deliveryDeleteMatch = pathname.match(
+      /^\/api\/deliveries\/(\d+)\/(\d+)$/,
+    );
+    if (deliveryDeleteMatch) {
+      if (req.method === "DELETE") {
+        const studentId = Number(deliveryDeleteMatch[1]);
+        const practiceId = Number(deliveryDeleteMatch[2]);
+        let data;
+        try {
+          data = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+        } catch {
+          sendJson(res, 404, { error: "Not found" });
+          return;
+        }
+        const updated = unmarkDelivery(data, { studentId, practiceId });
+        if (updated === data) {
+          sendJson(res, 404, { error: "Not found" });
+          return;
+        }
+        writeData(dataPath, updated);
+        sendJson(res, 200, updated);
+        return;
+      }
+
+      // Any other method on /api/deliveries/{studentId}/{practiceId} is an
+      // unknown route.
       sendJson(res, 404, { error: "Not found" });
       return;
     }

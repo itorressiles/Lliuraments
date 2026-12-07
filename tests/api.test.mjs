@@ -313,3 +313,35 @@ test("PUT /api/deliveries with an unknown practiceId returns 404", async () => {
   assert.strictEqual(response.status, 404);
   assert.deepStrictEqual(await response.json(), { error: "Not found" });
 });
+
+test("DELETE /api/deliveries/{studentId}/{practiceId} removes the delivery of an existing pair", async () => {
+  // Student 1 (Ada Lovelace) delivered practice 1 on 2026-10-12 in the seed
+  // data: the (1, 1) pair exists and can be unmarked.
+  const response = await fetch(`${baseUrl()}/api/deliveries/1/1`, {
+    method: "DELETE",
+  });
+  assert.strictEqual(response.status, 200);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+
+  const data = await response.json();
+  assert.ok(
+    !data.deliveries.some((d) => d.studentId === 1 && d.practiceId === 1),
+    "the (1, 1) pair is removed from the response",
+  );
+  // The full updated data object comes back: the other nine deliveries stay,
+  // and the practices and students lists are untouched.
+  assert.strictEqual(data.deliveries.length, 9);
+  assert.strictEqual(data.practices.length, 3);
+  assert.strictEqual(data.students.length, 5);
+});
+
+test("DELETE /api/deliveries/{studentId}/{practiceId} returns 404 for a pair without a delivery", async () => {
+  // Student 2 (Alan Turing) has no delivery for practice 3 in the seed data.
+  const response = await fetch(`${baseUrl()}/api/deliveries/2/3`, {
+    method: "DELETE",
+  });
+  assert.strictEqual(response.status, 404);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  const body = await response.json();
+  assert.strictEqual(typeof body.error, "string");
+});

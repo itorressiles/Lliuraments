@@ -14,6 +14,7 @@ import {
   updatePractice,
   deletePractice,
   markDelivery,
+  unmarkDelivery,
 } from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "P1", dueDate: "2026-10-15" };
@@ -314,6 +315,52 @@ test("markDelivery does not mutate the input data", () => {
   const before = structuredClone(data);
 
   const result = markDelivery(data, { studentId: 1, practiceId: 2, date: "2026-11-03" });
+
+  // A new object and array are returned; the original data is left untouched.
+  assert.notStrictEqual(result, data);
+  assert.notStrictEqual(result.deliveries, data.deliveries);
+  assert.deepStrictEqual(data, before);
+});
+
+test("unmarkDelivery removes the delivery of an existing pair", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-10-12" },
+      { studentId: 1, practiceId: 2, date: "2026-11-03" },
+    ],
+  };
+
+  const result = unmarkDelivery(data, { studentId: 1, practiceId: 1 });
+
+  // Only the (1, 1) pair is removed; the other delivery stays.
+  assert.deepStrictEqual(result.deliveries, [
+    { studentId: 1, practiceId: 2, date: "2026-11-03" },
+  ]);
+});
+
+test("unmarkDelivery returns the same data object for a pair without a delivery", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+
+  // Neither pair carries a delivery: the very same object comes back.
+  assert.strictEqual(unmarkDelivery(data, { studentId: 1, practiceId: 2 }), data);
+  assert.strictEqual(unmarkDelivery(data, { studentId: 2, practiceId: 1 }), data);
+});
+
+test("unmarkDelivery does not mutate the input data", () => {
+  const data = {
+    practices: [{ id: 1, title: "P1", dueDate: "2026-10-15" }],
+    students: [{ id: 1, name: "Ada", group: "2A" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-10-12" }],
+  };
+  const before = structuredClone(data);
+
+  const result = unmarkDelivery(data, { studentId: 1, practiceId: 1 });
 
   // A new object and array are returned; the original data is left untouched.
   assert.notStrictEqual(result, data);

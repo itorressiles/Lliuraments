@@ -192,6 +192,34 @@ export function markDelivery(data, { studentId, practiceId, date }) {
 }
 
 /**
+ * Remove the delivery of one (studentId, practiceId) pair (the "unmark" that
+ * unlocks a locked cell). Returns a NEW data object without that pair, or the
+ * original `data` unchanged when the pair has no delivery. The input `data`
+ * is never mutated.
+ *
+ * @param {{ deliveries: Array<{ studentId, practiceId, date: string }> }} data
+ * @param {{ studentId: number|string, practiceId: number|string }} pair - the
+ *   (studentId, practiceId) pair whose delivery must be removed.
+ * @returns a new data object with the pair removed, or `data` unchanged when
+ *   the pair has no delivery.
+ */
+export function unmarkDelivery(data, { studentId, practiceId }) {
+  if (
+    !data.deliveries.some(
+      (delivery) =>
+        delivery.studentId === studentId && delivery.practiceId === practiceId,
+    )
+  ) {
+    return data;
+  }
+  const deliveries = data.deliveries.filter(
+    (delivery) =>
+      delivery.studentId !== studentId || delivery.practiceId !== practiceId,
+  );
+  return { ...data, deliveries };
+}
+
+/**
  * Delete the practice with the given id and cascade-delete that practice's
  * deliveries. Returns a NEW data object, or the original `data` unchanged when
  * the id is not found.
