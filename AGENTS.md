@@ -4,7 +4,7 @@ This file documents the OpenCode agent harness for the Lliuraments project.
 
 ## When to use the task workflow
 
-The task workflow (orchestrator → programmer → reviewer) runs **only** when the user invokes `/next-task` or explicitly asks to continue task development. For normal prompts (greetings, questions, debugging, explanations), respond normally and do **not** touch the "## Tasks" section of PLAN.md.
+The task workflow (orchestrator → programmer → reviewer) runs **only** when the user invokes `/next-task` or `/run-tasks`, or explicitly asks to continue task development. `/next-task` implements a single task; `/run-tasks` runs `/next-task` in a loop until no `[ready]` task is left, a cycle fails, or its task limit is reached. For normal prompts (greetings, questions, debugging, explanations), respond normally and do **not** touch the "## Tasks" section of PLAN.md.
 
 ## Task system
 
@@ -12,6 +12,7 @@ The task workflow (orchestrator → programmer → reviewer) runs **only** when 
 - The "## Tasks" section of `PLAN.md` is the **single source of truth** for task order and status.
 - Statuses: `N:[backlog]`, `N:[ready]`, `N:[in progress]`, `N:[in review]`, `N:[done]`.
 - `/next-task` picks the `[ready]` task with the lowest number, implements only that task, verifies every acceptance criterion, marks it `[done]` only when all criteria pass, and commits.
+- `/run-tasks [N]` (in `.agents/commands/`) repeats `/next-task` one task per cycle, re-reading PLAN.md before and after each cycle, and stops when no `[ready]` task remains, a cycle fails, or `N` tasks complete (default 10).
 
 ## Agents
 
@@ -34,6 +35,17 @@ The task workflow (orchestrator → programmer → reviewer) runs **only** when 
 /
   server.js                 # Node server (node:http, node:fs, node:path only)
   package.json              # "type":"module", scripts: start, test
+  opencode.json             # harness config: default_agent "build", `git push *` requires ask
+  .gitignore                # ignores node_modules/ and .DS_Store
+  AGENTS.md                 # this file
+  PLAN.md                   # "## Tasks" section is the source of truth for task order/status
+  .agents/
+    agents/                 # orchestrator.md, programmer.md, reviewer.md (agent mode + permissions)
+    commands/               # next-task.md (one task), run-tasks.md (loop of /next-task)
+    skills/
+      project-design/       # design rules, loaded by the programmer when writing HTML/CSS
+      code-review/          # review checklist, loaded by the reviewer
+  tasks/                    # one Markdown file per task (T01–T06), each with its acceptance criteria
   data/
     lliuraments.json        # single data file
   webs/
