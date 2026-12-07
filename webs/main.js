@@ -9,6 +9,7 @@ import {
   getStatus,
   getStudentCounts,
   getPracticeSummary,
+  daysText,
 } from "./lliuraments.js";
 
 // User-facing (Catalan) labels for the internal status keys.
@@ -40,23 +41,6 @@ let practiceFormStatus;
 function formatDate(iso) {
   const [year, month, day] = iso.split("-");
   return `${day}/${month}/${year}`;
-}
-
-/** Catalan text describing the days left until the due date. */
-function daysText(daysRemaining) {
-  if (daysRemaining === 0) {
-    return "lliurament avui";
-  }
-  if (daysRemaining === 1) {
-    return "queda 1 dia";
-  }
-  if (daysRemaining === -1) {
-    return "en retard 1 dia";
-  }
-  if (daysRemaining < 0) {
-    return `en retard ${-daysRemaining} dies`;
-  }
-  return `queden ${daysRemaining} dies`;
 }
 
 /** Create an element with an optional class and text-only content. */

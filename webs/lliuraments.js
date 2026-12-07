@@ -80,6 +80,31 @@ export function getPracticeSummary(practice, students, deliveries, today = new D
 }
 
 /**
+ * Catalan phrase describing the time left until the due date (used by the
+ * page in the practice headers and the progress footer).
+ *
+ * @param {number} daysRemaining - calendar days until the due date
+ *   (negative = overdue, 0 = due today).
+ * @returns {string} e.g. "lliurament avui", "queda 1 dia", "queden 14 dies",
+ *   "en retard 1 dia", "en retard 5 dies".
+ */
+export function daysText(daysRemaining) {
+  if (daysRemaining === 0) {
+    return "lliurament avui";
+  }
+  if (daysRemaining === 1) {
+    return "queda 1 dia";
+  }
+  if (daysRemaining === -1) {
+    return "en retard 1 dia";
+  }
+  if (daysRemaining < 0) {
+    return `en retard ${-daysRemaining} dies`;
+  }
+  return `queden ${daysRemaining} dies`;
+}
+
+/**
  * Add a student. Returns a NEW data object with the student appended and an
  * auto-increment id (max existing student id + 1). The input `data` is never
  * mutated.

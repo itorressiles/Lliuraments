@@ -406,9 +406,12 @@ footer.app-footer {
     overflow: visible;
   }
 
-  /* Each data cell is one line: label left, content right. */
+  /* Each data cell is one line: label left, content right. The line may
+     wrap onto a second line (flex-wrap) so a long title or a full editor
+     never forces the card — and therefore the page — to scroll sideways. */
   .grid td {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
@@ -422,7 +425,7 @@ footer.app-footer {
     color: var(--text-muted);
     white-space: normal;
     word-break: normal;
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
   }
 
   /* The inline editor and its error message wrap onto a line of their own so

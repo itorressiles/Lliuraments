@@ -7,6 +7,7 @@ import {
   getStatus,
   getStudentCounts,
   getPracticeSummary,
+  daysText,
   addStudent,
   updateStudent,
   deleteStudent,
@@ -100,6 +101,21 @@ test("getPracticeSummary returns delivered, total, percent and daysRemaining", (
     getPracticeSummary(p7, three, [{ studentId: 1, practiceId: 7, date: "2026-10-12" }], new Date(2026, 9, 1)),
     { delivered: 1, total: 3, percent: 33, daysRemaining: 14 },
   );
+});
+
+test("daysText returns the Catalan phrase for the days left until the due date", () => {
+  // Due today.
+  assert.strictEqual(daysText(0), "lliurament avui");
+  // One day left.
+  assert.strictEqual(daysText(1), "queda 1 dia");
+  // More than one day left.
+  assert.strictEqual(daysText(2), "queden 2 dies");
+  assert.strictEqual(daysText(14), "queden 14 dies");
+  // One day overdue.
+  assert.strictEqual(daysText(-1), "en retard 1 dia");
+  // More than one day overdue.
+  assert.strictEqual(daysText(-2), "en retard 2 dies");
+  assert.strictEqual(daysText(-17), "en retard 17 dies");
 });
 
 test("addStudent appends a student with the next id and does not mutate the input", () => {
