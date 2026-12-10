@@ -36,7 +36,8 @@ The task workflow (orchestrator → programmer → reviewer) runs **only** when 
   server.js                 # Node server (node:http, node:fs, node:path only)
   package.json              # "type":"module", scripts: start, test
   opencode.json             # harness config: default_agent "build", `git push *` requires ask
-  .gitignore                # ignores node_modules/ and .DS_Store
+  .opencode -> .agents      # symlink so OpenCode finds the harness config in .agents/
+  .gitignore                # ignores node_modules/, .DS_Store, and *.env
   AGENTS.md                 # this file
   PLAN.md                   # "## Tasks" section is the source of truth for task order/status
   .agents/
@@ -56,12 +57,22 @@ The task workflow (orchestrator → programmer → reviewer) runs **only** when 
   tests/
     lliuraments.test.mjs    # unit tests for webs/lliuraments.js
     api.test.mjs            # integration tests for the API
+  cli/                      # dependency-free function-calling CLI (ES modules, no web server)
+    package.json            # "type":"module", script: start -> node ./src/app.js
+    README.md               # how to ask a question: npm start -- "question"
+    settings.env            # real settings (git-ignored via *.env)
+    settings.env.example    # template: OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL, TEMPERATURE, MAX_TOKENS
+    src/
+      app.js                # entry point: loads settings.env, builds messages, runs the function-calling loop
+      llm.js                # callModel(messages): POST to OPENAI_BASE_URL with TOOL_DEFINITIONS
+      tools.js              # tool functions, TOOLS map, and TOOL_DEFINITIONS schema
 ```
 
 - The app starts with `npm start` and opens at http://localhost:3000.
 - `server.js` exports `createServer(dataFile)` for testing; it only calls `.listen()` when executed directly.
 - The page fetches data from `GET /api/data` with `cache: "no-store"`. All mutations go through the API. No data is hardcoded in the front-end.
 - No web files are placed at the repository root.
+- The `cli/` app is separate from the web server: run it with `cd cli && npm start -- "question"`. It reads `data/lliuraments.json` read-only and calls an OpenAI-compatible model via function calling. It has no tests and is not started during web validation.
 
 ## Validation
 
